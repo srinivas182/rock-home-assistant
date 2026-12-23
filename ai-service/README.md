@@ -21,6 +21,7 @@ php artisan serve
 
 ```bash
 php artisan test
+php artisan assistant:health   # configuration and dependency checks
 ```
 
 ## Code map
@@ -35,6 +36,7 @@ php artisan test
 | `app/Assistant/Tools` | Mobile API tools, view tools, guarded SQL, knowledge, booking |
 | `app/Assistant/Knowledge` | Extraction, chunking, embeddings, vector and keyword search |
 | `app/Assistant/Leads` | Lead forwarding to RightAlly, Turnstile |
+| `app/Assistant/Health` | `assistant:health` checks (local and `--live`) |
 | `app/Filament` | Back office screens |
 | `public/widget/widget.js` | The chat widget |
 

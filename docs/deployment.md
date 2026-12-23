@@ -54,18 +54,24 @@ production. Each step lists who usually does it.
 
 ## 2. AI service (on the AI Droplet)
 
+Create the Droplet (Ubuntu 24.04, same region and VPC as RightAlly), then:
+
 ```bash
-sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
-git clone https://github.com/srinivas182/rock-home-assistant.git && cd rock-home-assistant
-cp ai-service/.env.example ai-service/.env
+curl -fsSL https://raw.githubusercontent.com/srinivas182/rock-home-assistant/main/deploy/scripts/setup-droplet.sh -o setup.sh
+sudo bash setup.sh
 ```
 
-Edit `ai-service/.env`:
+This installs Docker, opens only SSH, HTTP and HTTPS, turns on automatic
+security updates and fail2ban, adds swap, clones the repository to
+`/opt/rock-home-assistant`, and schedules the nightly backup and a health check
+every 10 minutes.
+
+Edit `/opt/rock-home-assistant/ai-service/.env`:
 
 | Key | Value |
 | --- | --- |
-| `APP_URL` | `https://ai-staging.homerockrealty.com` |
-| `APP_KEY` | run `docker compose run --rm app php artisan key:generate --show` and paste |
+| `APP_URL` | `https://ai-staging.homerockrealty.com` (the domain Caddy serves is taken from this) |
+| `APP_KEY` | leave empty; the deploy script fills it in |
 | `DB_HOST`, `READONLY_DB_HOST` | RightAlly server's private VPC IP |
 | `DB_PASSWORD`, `READONLY_DB_PASSWORD` | the two passwords from step 1.2 |
 | `AI_BRIDGE_SECRET` | `openssl rand -hex 32` (same value goes into RightAlly) |
@@ -74,21 +80,36 @@ Edit `ai-service/.env`:
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | your keys |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` | your Turnstile keys |
 | `MAIL_*` | SMTP for lead alerts (optional) |
+| `HEALTH_ALERT_WEBHOOK` | Slack or Teams webhook for health alerts (optional) |
+| `BACKUP_RCLONE_REMOTE` | off-Droplet backup target, e.g. a Spaces bucket (optional) |
 
-Start it:
+Point the DNS A record at the Droplet, then run:
 
 ```bash
-cd deploy/docker
-AI_DOMAIN=ai-staging.homerockrealty.com docker compose up -d --build
-docker compose run --rm public-sync
-docker compose exec app php artisan migrate --force
-docker compose exec app php artisan assistant:install
-docker compose exec app php artisan assistant:emergency-admin it@homerockrealty.com
-docker compose exec app php artisan config:cache && docker compose exec app php artisan route:cache
+sudo /opt/rock-home-assistant/deploy/scripts/deploy.sh --first-run --admin-email it@homerockrealty.com
 ```
 
-Caddy gets the TLS certificate automatically once DNS points at the Droplet.
-Check `https://ai-staging.homerockrealty.com/up` returns 200.
+The script checks `.env`, generates `APP_KEY`, builds and starts the
+containers, runs migrations, seeds the access rules, creates the emergency
+back office account (keep the password it prints somewhere safe and set up
+the authenticator app on first sign-in), and finishes with
+`assistant:health --live`. Caddy gets the TLS certificate automatically.
+
+### Health check
+
+```bash
+cd /opt/rock-home-assistant/deploy/docker
+docker compose exec app php artisan assistant:health          # local checks, free
+docker compose exec app php artisan assistant:health --live   # also Claude, Voyage, RightAlly
+```
+
+It checks: app settings, bridge secret length, the assistant database and
+migrations, that all 12 read-only views are readable, that the read-only user
+has **no** write rights or whole-database access, cache, document storage,
+scheduler and queue heartbeats, allowed websites, Turnstile when the website
+assistant is live, and the keys. With `--live` it also confirms the Claude key
+and both models, Voyage's embedding size, and that RightAlly answers and the
+bridge is installed. Any FAIL exits with code 1. `--json` gives machine output.
 
 ## 3. RightAlly changes
 
@@ -106,11 +127,14 @@ member and public layouts (or use the Nginx option).
 ## Updating
 
 ```bash
-cd rock-home-assistant && git pull
-cd deploy/docker && docker compose up -d --build && docker compose run --rm public-sync
-docker compose exec app php artisan migrate --force
-docker compose exec app php artisan config:cache && docker compose exec app php artisan route:cache
+sudo /opt/rock-home-assistant/deploy/scripts/deploy.sh             # latest main
+sudo /opt/rock-home-assistant/deploy/scripts/deploy.sh --ref v1.1  # a tag or commit
 ```
+
+It backs up first, then pulls, builds, migrates and restarts the workers. If
+the health check fails afterwards it puts the previous code back
+automatically (use `--no-rollback` to stay on the new code). Database
+changes are additive, so the older code still runs on the newer schema.
 
 ## Go-live order
 
@@ -127,6 +151,30 @@ The `homerock_ai` database can be kept for its audit history or dropped.
 
 ## Backups
 
-Enable DigitalOcean Droplet backups for the AI Droplet and include the
-`homerock_ai` database in the existing MariaDB backup job. The `storage`
-Docker volume holds uploaded knowledge documents.
+`deploy/scripts/backup.sh` runs nightly at 02:30 (cron, installed by the
+setup script) and before every update. It saves the `homerock_ai` tables
+(not the read-only views, which step 1.3 recreates) and the uploaded
+documents to `/var/backups/homerock-ai`, keeps 14 days (`BACKUP_KEEP_DAYS`),
+and copies them off the Droplet when `BACKUP_RCLONE_REMOTE` is set. Also turn
+on DigitalOcean Droplet backups.
+
+Restore:
+
+```bash
+sudo /opt/rock-home-assistant/deploy/scripts/restore.sh \
+  /var/backups/homerock-ai/homerock_ai-<stamp>.sql.gz \
+  /var/backups/homerock-ai/knowledge-files-<stamp>.tar.gz
+```
+
+It asks you to type RESTORE, takes a safety backup, stops the assistant,
+restores, starts it again and runs the health check. Test a restore on
+staging once before go-live.
+
+## Monitoring
+
+- Cron runs `assistant:health` every 10 minutes and logs to
+  `/var/log/homerock-ai-health.log`; with `HEALTH_ALERT_WEBHOOK` set it posts
+  once when something fails and once when it recovers.
+- Point a DigitalOcean Uptime check at `https://<ai domain>/up`.
+- Spend: the back office **Usage and cost** page, and the daily cap in
+  **Limits and privacy**.

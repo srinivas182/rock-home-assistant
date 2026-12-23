@@ -31,3 +31,17 @@ jobs:
         with:
           php-version: '7.4'
       - run: php -l ci-bridge/application/controllers/Ai_bridge.php
+  deploy-kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint deploy scripts
+        run: shellcheck -x -S warning deploy/scripts/*.sh
+      - name: Compose file is valid
+        run: cp ai-service/.env.example ai-service/.env && AI_DOMAIN=ai.example.com docker compose -f deploy/docker/docker-compose.yml config -q
+      - name: Image builds and the app boots
+        run: |
+          docker build -t homerock-ai:ci ai-service
+          docker run --rm -e APP_ENV=production -e APP_KEY=base64:$(head -c 32 /dev/urandom | base64) \
+            -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/ci.sqlite -e CACHE_STORE=array \
+            homerock-ai:ci php artisan route:list --path=api/v1

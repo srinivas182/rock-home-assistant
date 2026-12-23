@@ -27,7 +27,7 @@ class SettingsRepository
             'Earnings guarantees or income projections',
             'Legal and contract terms',
             'Tax advice',
-            'Neighbourhood, school or buyer comparisons',
+            'Neighborhood, school or buyer comparisons',
         ],
         'public.calendars' => [
             ['key' => 'intro', 'label' => 'Join HomeRock: intro call', 'url' => '', 'when' => 'default'],

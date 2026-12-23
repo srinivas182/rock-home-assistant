@@ -5,7 +5,11 @@ in the issue tracker with the conversation link from the back office.
 
 ## Automated
 
-- [ ] `cd ai-service && php artisan test` passes (77 tests)
+- [ ] `cd ai-service && php artisan test` passes (96 tests)
+- [ ] GitHub Actions is green (tests, bridge lint, script lint, image build)
+- [ ] `docker compose exec app php artisan assistant:health --live` shows no FAIL
+- [ ] Back office **Test answers** gives the expected passages for a visitor, an agent and staff
+- [ ] `deploy/scripts/backup.sh` runs, and a restore with `restore.sh` works on staging
 
 ## Sign-in and access
 

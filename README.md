@@ -21,6 +21,7 @@ existing tables or business logic**.
 | `ai-service/` | The AI service and back office (Laravel 12, PHP 8.3, Filament 4) |
 | `ci-bridge/` | The one new file for the RightAlly app, plus install notes |
 | `deploy/docker/` | Docker Compose and Caddy (automatic HTTPS) for a DigitalOcean Droplet |
+| `deploy/scripts/` | Droplet setup, one-command deploy with rollback, backup, restore, health alerts |
 | `deploy/sql/` | Database and users, read-only views, staging anonymiser |
 | `deploy/nginx/` | Optional: inject the widget without editing layouts |
 | `docs/` | Architecture, security, deployment, admin guide, test checklist |

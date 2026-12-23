@@ -22,6 +22,9 @@ RUN mkdir -p storage/app/knowledge storage/framework/cache storage/framework/ses
     && APP_KEY=base64:$(head -c 32 /dev/urandom | base64) php artisan filament:assets \
     && chown -R www-data:www-data storage bootstrap/cache
 
+COPY --chmod=755 deploy/entrypoint.sh /usr/local/bin/assistant-entrypoint
+
 USER www-data
 EXPOSE 9000
+ENTRYPOINT ["assistant-entrypoint"]
 CMD ["php-fpm"]
