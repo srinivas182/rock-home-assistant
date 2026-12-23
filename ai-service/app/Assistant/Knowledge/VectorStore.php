@@ -41,22 +41,24 @@ class VectorStore
      * @param  string[]  $audiences
      * @return array<int, array{id:int, score:float}>
      */
-    public function search(array $vector, array $audiences, int $k): array
+    public function search(array $vector, array $audiences, int $k, bool $includeDrafts = false): array
     {
+        $statuses = $includeDrafts ? ['live', 'draft'] : ['live'];
         if ($this->native()) {
             $placeholders = implode(',', array_fill(0, count($audiences), '?'));
+            $statusPlaceholders = implode(',', array_fill(0, count($statuses), '?'));
             $rows = DB::select(
                 "SELECT id, VEC_DISTANCE_COSINE(embedding, VEC_FromText(?)) AS d FROM knowledge_chunks
-                 WHERE status = 'live' AND embedding IS NOT NULL AND audience IN ({$placeholders})
+                 WHERE status IN ({$statusPlaceholders}) AND embedding IS NOT NULL AND audience IN ({$placeholders})
                  ORDER BY d LIMIT ?",
-                array_merge([json_encode(array_values($vector))], $audiences, [$k])
+                array_merge([json_encode(array_values($vector))], $statuses, $audiences, [$k])
             );
 
             return array_map(fn ($r) => ['id' => (int) $r->id, 'score' => 1 - (float) $r->d], $rows);
         }
 
         $scored = [];
-        DB::table('knowledge_chunks')->where('status', 'live')->whereIn('audience', $audiences)
+        DB::table('knowledge_chunks')->whereIn('status', $statuses)->whereIn('audience', $audiences)
             ->whereNotNull('embedding')->select(['id', 'embedding'])->orderBy('id')
             ->chunk(500, function ($rows) use (&$scored, $vector) {
                 foreach ($rows as $row) {

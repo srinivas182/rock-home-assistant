@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AdminActivity extends Model
 {
@@ -15,6 +16,11 @@ class AdminActivity extends Model
     protected function casts(): array
     {
         return ['changes' => 'array'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public static function record(string $action, ?Model $subject = null, array $changes = []): void

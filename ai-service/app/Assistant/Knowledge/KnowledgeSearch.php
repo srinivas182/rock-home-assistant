@@ -25,7 +25,7 @@ class KnowledgeSearch
      * @param  string[]  $audiences
      * @return array<int, array{id:int, source:string, title:string, page:int|null, heading:string|null, content:string, score:float}>
      */
-    public function search(string $query, array $audiences, int $k = 6): array
+    public function search(string $query, array $audiences, int $k = 6, bool $includeDrafts = false): array
     {
         $scores = [];
 
@@ -33,7 +33,7 @@ class KnowledgeSearch
             try {
                 $vector = $this->embeddings->embed([$query], 'query')[0] ?? null;
                 if ($vector) {
-                    foreach ($this->vectors->search($vector, $audiences, $k * 2) as $hit) {
+                    foreach ($this->vectors->search($vector, $audiences, $k * 2, $includeDrafts) as $hit) {
                         $scores[$hit['id']] = max($scores[$hit['id']] ?? 0, $hit['score']);
                     }
                 }
@@ -42,7 +42,7 @@ class KnowledgeSearch
             }
         }
 
-        foreach ($this->keywordSearch($query, $audiences, $k * 2) as $id => $score) {
+        foreach ($this->keywordSearch($query, $audiences, $k * 2, $includeDrafts) as $id => $score) {
             $scores[$id] = max($scores[$id] ?? 0, $score);
         }
 
@@ -77,7 +77,7 @@ class KnowledgeSearch
     /**
      * @return array<int, float> chunk id => score in 0..1
      */
-    private function keywordSearch(string $query, array $audiences, int $limit): array
+    private function keywordSearch(string $query, array $audiences, int $limit, bool $includeDrafts = false): array
     {
         $terms = array_values(array_filter(
             preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($query)) ?: [],
@@ -87,7 +87,7 @@ class KnowledgeSearch
             return [];
         }
 
-        $base = KnowledgeChunk::query()->where('status', 'live')->whereIn('audience', $audiences);
+        $base = KnowledgeChunk::query()->whereIn('status', $includeDrafts ? ['live', 'draft'] : ['live'])->whereIn('audience', $audiences);
 
         if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $rows = (clone $base)

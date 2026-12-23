@@ -43,7 +43,7 @@ class KnowledgeIndexer
 
     public function indexFaq(Faq $faq): void
     {
-        $this->replace('faq', $faq->id, $faq->audience, $faq->status === 'live' ? 'live' : 'draft', [[
+        $this->replace('faq', $faq->id, $faq->audience, self::passageStatus((string) $faq->status), [[
             'page' => null,
             'heading' => mb_substr($faq->question, 0, 200),
             'content' => "Question: {$faq->question}\nAnswer: {$faq->answer}",
@@ -52,7 +52,7 @@ class KnowledgeIndexer
 
     public function indexCorrection(Correction $correction): void
     {
-        $this->replace('correction', $correction->id, $correction->audience, $correction->status === 'live' ? 'live' : 'draft', [[
+        $this->replace('correction', $correction->id, $correction->audience, self::passageStatus((string) $correction->status), [[
             'page' => null,
             'heading' => mb_substr($correction->question, 0, 200),
             'content' => "Question: {$correction->question}\nApproved answer: {$correction->answer}",
@@ -63,7 +63,7 @@ class KnowledgeIndexer
     public function syncStatus(string $sourceType, int $sourceId, string $status, string $audience): void
     {
         KnowledgeChunk::query()->where('source_type', $sourceType)->where('source_id', $sourceId)
-            ->update(['status' => $status === 'live' ? 'live' : 'draft', 'audience' => $audience]);
+            ->update(['status' => self::passageStatus($status), 'audience' => $audience]);
     }
 
     public function remove(string $sourceType, int $sourceId): void
@@ -102,6 +102,12 @@ class KnowledgeIndexer
 
     private function chunkStatus(string $documentStatus): string
     {
-        return $documentStatus === 'live' ? 'live' : 'draft';
+        return self::passageStatus($documentStatus);
+    }
+
+    /** live and retired carry over; anything else (draft, processing, failed) is a draft passage. */
+    public static function passageStatus(string $sourceStatus): string
+    {
+        return in_array($sourceStatus, ['live', 'retired'], true) ? $sourceStatus : 'draft';
     }
 }
