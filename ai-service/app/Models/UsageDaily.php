@@ -14,6 +14,6 @@ class UsageDaily extends Model
 
     protected function casts(): array
     {
-        return ['day' => 'date', 'cost_usd' => 'decimal:5'];
+        return ['cost_usd' => 'decimal:5'];
     }
 }

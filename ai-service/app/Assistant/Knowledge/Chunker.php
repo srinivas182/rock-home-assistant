@@ -34,11 +34,11 @@ class Chunker
                 $bufferPage ??= $page['page'];
                 foreach (preg_split('/\s+/u', $para) ?: [] as $word) {
                     $buffer[] = $word;
-                }
-                if (count($buffer) >= $this->words) {
-                    $chunks[] = ['page' => $bufferPage, 'heading' => $heading, 'content' => implode(' ', $buffer)];
-                    $buffer = array_slice($buffer, -$this->overlap);
-                    $bufferPage = $page['page'];
+                    if (count($buffer) >= $this->words) {
+                        $chunks[] = ['page' => $bufferPage, 'heading' => $heading, 'content' => implode(' ', $buffer)];
+                        $buffer = array_slice($buffer, -$this->overlap);
+                        $bufferPage = $page['page'];
+                    }
                 }
             }
         }

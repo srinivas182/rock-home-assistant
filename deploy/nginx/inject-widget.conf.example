@@ -1,0 +1,22 @@
+# No-code-edit alternative to adding the <script> lines to the RightAlly layouts.
+# Recommended approach is still the 3 one-line edits in ci-bridge/README.md.
+#
+# Nginx's sub_filter rewrites HTML responses on the way out. Put these lines in
+# the RightAlly app's existing PHP location block (the one with fastcgi_pass),
+# test with `nginx -t`, then reload. Requires ngx_http_sub_module (standard).
+#
+# The widget decides what to show from data-mode. Internal mode asks the
+# bridge who is logged in; on pages where nobody is, it shows a sign-in note.
+
+location ~ \.php$ {
+    # ... the app's existing fastcgi_pass / include fastcgi_params lines stay here ...
+
+    # Make PHP send uncompressed HTML so sub_filter can see it.
+    fastcgi_param HTTP_ACCEPT_ENCODING "";
+
+    sub_filter_once on;
+    sub_filter_types text/html;
+    sub_filter '</body>' '<script src="https://ai.homerockrealty.com/widget/widget.js" data-mode="internal" data-bridge="/ai_bridge/token" defer></script></body>';
+}
+
+# For the public website template only, use data-mode="public" and no data-bridge.

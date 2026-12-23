@@ -15,7 +15,7 @@ class UsageMeter
 
     public function spentToday(): float
     {
-        return (float) UsageDaily::query()->whereDate('day', today())->sum('cost_usd');
+        return (float) UsageDaily::query()->where('day', today()->toDateString())->sum('cost_usd');
     }
 
     public function capReached(): bool
@@ -27,13 +27,17 @@ class UsageMeter
 
     public function record(string $channel, int $tokensIn, int $tokensOut, float $cost): void
     {
-        $day = today()->toDateString();
-        DB::transaction(function () use ($day, $channel, $tokensIn, $tokensOut, $cost) {
-            $row = UsageDaily::query()->lockForUpdate()->firstOrCreate(['day' => $day, 'channel' => $channel]);
-            $row->increment('requests');
-            $row->increment('tokens_in', $tokensIn);
-            $row->increment('tokens_out', $tokensOut);
-            $row->increment('cost_usd', $cost);
-        });
+        // One atomic upsert per question: safe under concurrent requests.
+        DB::table('usage_daily')->upsert(
+            [['day' => today()->toDateString(), 'channel' => $channel, 'requests' => 1,
+                'tokens_in' => $tokensIn, 'tokens_out' => $tokensOut, 'cost_usd' => $cost]],
+            ['day', 'channel'],
+            [
+                'requests' => DB::raw('usage_daily.requests + 1'),
+                'tokens_in' => DB::raw('usage_daily.tokens_in + '.(int) $tokensIn),
+                'tokens_out' => DB::raw('usage_daily.tokens_out + '.(int) $tokensOut),
+                'cost_usd' => DB::raw('usage_daily.cost_usd + '.number_format($cost, 5, '.', '')),
+            ]
+        );
     }
 }

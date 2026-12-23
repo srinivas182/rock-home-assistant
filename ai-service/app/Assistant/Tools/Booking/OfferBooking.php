@@ -62,7 +62,7 @@ final class OfferBooking implements Tool
 
         return new ToolResult(
             data: ['shown' => true, 'note' => 'The booking form is now on screen. Tell the visitor briefly; do not ask for contact details.'],
-            source: 'Booking form',
+            source: '',
             actions: [[
                 'type' => 'show_booking_form',
                 'calendar' => $calendar['key'] ?? 'intro',

@@ -1,0 +1,24 @@
+# Automatic HTTPS for the AI subdomain (Let's Encrypt).
+{$AI_DOMAIN} {
+    encode zstd gzip
+    root * /srv/public
+
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+
+    # The widget script may be cached briefly; it is safe to embed cross-origin.
+    @widget path /widget/*
+    header @widget Cache-Control "public, max-age=300"
+
+    request_body {
+        max_size 27MB
+    }
+
+    php_fastcgi app:9000 {
+        root /var/www/html/public
+    }
+    file_server
+}

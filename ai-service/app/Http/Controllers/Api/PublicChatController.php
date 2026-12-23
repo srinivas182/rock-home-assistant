@@ -116,10 +116,12 @@ class PublicChatController extends Controller
             ?? collect($this->settings->get('public.calendars', []))->firstWhere('when', 'default')
             ?? collect($this->settings->get('public.calendars', []))->first();
 
+        $calendarUrl = $this->calendlyUrl($calendar['url'] ?? '', $lead);
+
         return response()->json([
             'ok' => true,
-            'calendar_url' => $this->calendlyUrl($calendar['url'] ?? '', $lead),
-            'message' => 'Thanks! Pick a time that suits you and our team will call you.',
+            'calendar_url' => $calendarUrl,
+            'message' => $calendarUrl ? 'Pick a time that suits you and our team will call you then.' : 'Our team will call you soon.',
         ]);
     }
 

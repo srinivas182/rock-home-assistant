@@ -92,7 +92,7 @@
     '</button>' +
     '<section class="panel" id="hr-panel" role="dialog" aria-label="HomeRock AI assistant">' +
       '<div class="head"><div class="logo" aria-hidden="true">HR</div>' +
-        '<div class="title"><b>HomeRock assistant</b><span>AI assistant · answers can be wrong, check important figures</span></div>' +
+        '<div class="title"><b>HomeRock assistant</b><span>AI assistant</span></div>' +
         '<button class="icon new" type="button" aria-label="New conversation" title="New conversation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' +
         '<button class="icon close" type="button" aria-label="Close assistant"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' +
       '</div>' +
@@ -279,7 +279,6 @@
       }).catch(function (e2) { btn.disabled = false; err.textContent = e2.message; });
     });
     log.appendChild(f); scroll();
-    f.first_name.focus();
   }
 
   // ---------- conversation ----------
@@ -297,7 +296,11 @@
     }).catch(function (e) {
       typing(false);
       addBot(e.message || 'Something went wrong. Please try again.');
-    }).then(function () { state.busy = false; sendBtn.disabled = false; input.focus(); });
+    }).then(function () {
+      state.busy = false; sendBtn.disabled = false;
+      var openForm = log.querySelector('.form input[name=first_name]');
+      (openForm && !openForm.value ? openForm : input).focus();
+    });
   }
 
   function greet() {

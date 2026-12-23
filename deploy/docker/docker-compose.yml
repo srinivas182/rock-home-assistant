@@ -1,0 +1,64 @@
+# HomeRock AI assistant on one DigitalOcean Droplet.
+#   cp ../../ai-service/.env.example ../../ai-service/.env   (fill it in)
+#   docker compose up -d --build
+#   docker compose exec app php artisan migrate --force
+#   docker compose exec app php artisan assistant:install
+name: homerock-ai
+
+x-app: &app
+  build:
+    context: ../../ai-service
+  image: homerock-ai:latest
+  env_file: ../../ai-service/.env
+  restart: unless-stopped
+  volumes:
+    - storage:/var/www/html/storage/app
+  depends_on: [redis]
+
+services:
+  app:
+    <<: *app
+
+  queue:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "--sleep=2", "--tries=3", "--max-time=3600"]
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      AI_DOMAIN: ${AI_DOMAIN:-ai.homerockrealty.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - public:/srv/public:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+
+  # Copies the built public/ folder (widget, Filament assets) for Caddy to serve.
+  public-sync:
+    <<: *app
+    restart: "no"
+    user: root
+    command: ["sh", "-c", "cp -a /var/www/html/public/. /srv/public/"]
+    volumes:
+      - public:/srv/public
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+
+volumes:
+  storage:
+  public:
+  redis:
+  caddy_data:
+  caddy_config:
